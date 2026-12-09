@@ -1,2 +1,9 @@
-# aa1.odoo-aws-3capas
-AA1 de 2º DAW Despliege de Odoo 19 de AWS Academy con arquitectura de tres capas
+# AA1 — Despliegue de Odoo 19 en AWS Academy
+
+## Fase 1. Análisis, diseño y documentación
+
+## Fase 2. Red y seguridad
+
+## Fase 3. Capa de datos y primera instancia de Odoo
+
+## Fase 4. Balanceo, escalado y pruebas de alta disponibilidad
