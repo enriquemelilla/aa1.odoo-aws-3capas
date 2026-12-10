@@ -119,6 +119,109 @@ Para el dimensionamiento se han supuesto **[GB de EBS]**, **[GB de RDS]**, **[GB
 
 ## Fase 2. Red y seguridad
 
+### 1. Creación de la VPC
+
+Creé la VPC `odoo-vpc` con el bloque IPv4 `10.100.0.0/16`. En la configuración de la VPC activé la resolución DNS y los nombres de host DNS para poder usar el nombre DNS de EFS más adelante.
+
+![VPC odoo-vpc y mapa de recursos](evidencias/fase2/F2_01_redes.jpg)
+
+[Ver evidencia 1 · VPC y mapa de recursos](evidencias/fase2/F2_01_redes.jpg)
+
+### 2. Creación de las seis subredes
+
+Distribuí las seis subredes en dos zonas de disponibilidad. Cada zona tiene una subred pública, una privada de aplicación y una privada de datos. Activé la asignación automática de IPv4 pública en las dos subredes públicas.
+
+| Capa | Zona A | Zona B |
+|---|---|---|
+| Pública | `odoo-public-a` · `10.100.1.0/24` | `odoo-public-b` · `10.100.2.0/24` |
+| Aplicación | `odoo-app-a` · `10.100.3.0/24` | `odoo-app-b` · `10.100.4.0/24` |
+| Datos | `odoo-data-a` · `10.100.5.0/24` | `odoo-data-b` · `10.100.6.0/24` |
+
+![Listado de las seis subredes con sus CIDR y zonas](evidencias/fase2/F2_02_subredes.jpg)
+
+[Ver evidencia 2 · Subredes](evidencias/fase2/F2_02_subredes.jpg)
+
+### 3. Creación y asociación del Internet Gateway
+
+Creé el Internet Gateway `odoo-igw` y lo asocié a `odoo-vpc`. Después lo utilicé como destino de la ruta por defecto en la tabla de las subredes públicas.
+
+![Internet Gateway asociado a odoo-vpc](evidencias/fase2/F2_03_internet_gateway.jpg)
+
+[Ver evidencia 3 · Internet Gateway](evidencias/fase2/F2_03_internet_gateway.jpg)
+
+### 4. Creación del NAT Gateway
+
+Creé un NAT Gateway público, `odoo-nat-a`, en `odoo-public-a` y le asigné una IP elástica. Las dos subredes privadas de aplicación usan este NAT para que las instancias de Odoo puedan descargar paquetes y la imagen Docker.
+
+![NAT Gateway público en la subred odoo-public-a](evidencias/fase2/F2_04_nat_gateway.jpg)
+
+[Ver evidencia 4 · NAT Gateway](evidencias/fase2/F2_04_nat_gateway.jpg)
+
+### 5. Configuración de las tablas de rutas
+
+Asocié explícitamente cada pareja de subredes a su tabla de rutas. Las tres tablas conservan la ruta local `10.100.0.0/16`.
+
+| Tabla | Subredes asociadas | Ruta por defecto |
+|---|---|---|
+| `odoo-rt-public` | `odoo-public-a` y `odoo-public-b` | `0.0.0.0/0` hacia `odoo-igw` |
+| `odoo-rt-app` | `odoo-app-a` y `odoo-app-b` | `0.0.0.0/0` hacia `odoo-nat-a` |
+| `odoo-rt-data` | `odoo-data-a` y `odoo-data-b` | Sin ruta por defecto. Solo la ruta local. |
+
+![Tablas de rutas de la VPC](evidencias/fase2/F2_05_router_tables.jpg)
+
+[Ver evidencia 5 · Tablas de rutas](evidencias/fase2/F2_05_router_tables.jpg)
+
+### 6. Creación de los grupos de seguridad
+
+Creé cinco grupos en `odoo-vpc`. La tabla recoge las **reglas de entrada** y el origen permitido para cada conexión.
+
+| Grupo | Puerto TCP | Origen | Uso |
+|---|---:|---|---|
+| `SG-ALB` | `80` | `0.0.0.0/0` | Acceso web de los usuarios al balanceador. |
+| `SG-Bastion` | `22` | Mi IPv4 pública `/32` | Acceso SSH desde mi equipo al bastion. |
+| `SG-EC2` | `80` | `SG-ALB` | Peticiones web y comprobaciones de salud del balanceador. |
+| `SG-EC2` | `22` | `SG-Bastion` | Acceso SSH desde el bastion a las EC2 privadas. |
+| `SG-EFS` | `2049` | `SG-EC2` | Montaje del almacenamiento compartido mediante NFS. |
+| `SG-Postgres` | `5432` | `SG-EC2` | Conexión de Odoo a PostgreSQL. |
+
+#### 6.1. SG-ALB
+
+![Regla HTTP del grupo SG-ALB](evidencias/fase2/F2_6_SG-ALB.jpg)
+
+[Ver evidencia 6.1 · SG-ALB](evidencias/fase2/F2_6_SG-ALB.jpg)
+
+#### 6.2. SG-Bastion
+
+![Regla SSH del grupo SG-Bastion](evidencias/fase2/f2_6_SG-BASTION.jpg)
+
+[Ver evidencia 6.2 · SG-Bastion](evidencias/fase2/f2_6_SG-BASTION.jpg)
+
+#### 6.3. SG-EC2
+
+![Reglas HTTP y SSH del grupo SG-EC2](evidencias/fase2/F2_6_SG-EC2.jpg)
+
+[Ver evidencia 6.3 · SG-EC2](evidencias/fase2/F2_6_SG-EC2.jpg)
+
+#### 6.4. SG-EFS
+
+![Regla NFS del grupo SG-EFS](evidencias/fase2/F2_6_SG-EFS.jpg)
+
+[Ver evidencia 6.4 · SG-EFS](evidencias/fase2/F2_6_SG-EFS.jpg)
+
+#### 6.5. SG-Postgres
+
+![Regla PostgreSQL del grupo SG-Postgres](evidencias/fase2/F2_6_SG-Postgres.jpg)
+
+[Ver evidencia 6.5 · SG-Postgres](evidencias/fase2/F2_6_SG-Postgres.jpg)
+
+### 7. Lanzamiento del bastion y prueba de acceso SSH
+
+Lancé `odoo-bastion` en `odoo-public-a` con una IPv4 pública y el grupo `SG-Bastion`. Me conecté por SSH desde mi equipo con el usuario `ec2-user` y comprobé la sesión con `whoami` y `hostname`.
+
+![Sesión SSH abierta en el bastion](evidencias/fase2/F2_6_Ssh-Bastion.jpg)
+
+[Ver evidencia 7 · Conexión SSH al bastion](evidencias/fase2/F2_6_Ssh-Bastion.jpg)
+
 ## Fase 3. Capa de datos y primera instancia de Odoo
 
 ## Fase 4. Balanceo, escalado y pruebas de alta disponibilidad
