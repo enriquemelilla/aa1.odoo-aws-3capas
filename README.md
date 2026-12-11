@@ -272,6 +272,42 @@ Accedí por SSH a `odoo-app-01` a través del bastion. Durante la primera ejecuc
 
 ## Fase 4. Balanceo, escalado y pruebas de alta disponibilidad
 
+### 1. Plantilla de lanzamiento
+
+Creé `odoo-launch-template` para lanzar las instancias privadas de Odoo. La plantilla usa Ubuntu Server 24.04 LTS y el script 02 como `User data`. El script monta el EFS compartido y arranca Odoo con la base PostgreSQL inicializada en la fase 3.
+
+[![Plantilla de lanzamiento de las instancias de Odoo](evidencias/fase4/F4_01_launch_template.jpg)](evidencias/fase4/F4_01_launch_template.jpg)
+
+### 2. Grupo de destinos y comprobación de salud
+
+Creé `odoo-tg` en `odoo-vpc` para recibir las instancias EC2 de Odoo. Configuré HTTP en el puerto `80` y la comprobación de salud en `/web/login`, con códigos válidos entre `200` y `399`.
+
+[![Configuración del grupo de destinos de Odoo](evidencias/fase4/F4_02_target_group.jpg)](evidencias/fase4/F4_02_target_group.jpg)
+
+### 3. Balanceador de carga
+
+Creé el Application Load Balancer público `odoo-alb` en `odoo-public-a` y `odoo-public-b`, con el grupo de seguridad `SG-ALB`. Su listener HTTP en el puerto `80` reenvía las peticiones a `odoo-tg`.
+
+[![Listener HTTP del balanceador y grupo de destinos asociado](evidencias/fase4/F4_03_alb_listener.jpg)](evidencias/fase4/F4_03_alb_listener.jpg)
+
+### 4. Grupo de Auto Scaling
+
+Creé `odoo-asg` con la plantilla de lanzamiento y las subredes privadas `odoo-app-a` y `odoo-app-b`. Lo asocié a `odoo-tg` para que registrara las instancias automáticamente. Configuré una capacidad mínima de `2`, deseada de `2` y máxima de `4`, con un objetivo de CPU del `50 %`. Activé las comprobaciones de salud de ELB con un periodo de gracia de `600` segundos.
+
+[![Configuración del grupo de Auto Scaling](evidencias/fase4/F4_04_auto_scaling_group.jpg)](evidencias/fase4/F4_04_auto_scaling_group.jpg)
+
+### 5. Detención de la instancia de inicialización
+
+Detuve `odoo-app-01`, la instancia que había utilizado para inicializar Odoo en la fase 3. La prueba de acceso del punto siguiente comprueba que Odoo responde a través del balanceador con las instancias del grupo de Auto Scaling.
+
+[![Estado de la instancia de inicialización tras detenerla](evidencias/fase4/F4_05_instancia_inicial_parada.jpg)](evidencias/fase4/F4_05_instancia_inicial_detenida.jpg)
+
+### 6. Acceso externo a Odoo
+
+Abrí `/web/login` desde el navegador usando el nombre DNS público de `odoo-alb`. La captura muestra la página de inicio de sesión de Odoo y la dirección del balanceador.
+
+[![Página de inicio de sesión de Odoo a través del ALB](evidencias/fase4/F4_06_acceso_odoo_alb.jpg)](evidencias/fase4/F4_06_acceso_odoo_alb.jpg)
+
 
 [def]: diagrama/arquitectura-odoo.png
 [def2]: evidencias/fase1/presupuesto%20aws.pdf
