@@ -224,6 +224,52 @@ Lancé `odoo-bastion` en `odoo-public-a` con una IPv4 pública y el grupo `SG-Ba
 
 ## Fase 3. Capa de datos y primera instancia de Odoo
 
+### 1. Grupo de subredes de RDS
+
+Creé `odoo-db-subnet-group` en `odoo-vpc` con las dos subredes privadas de datos, `odoo-data-a` y `odoo-data-b`, una en cada zona de disponibilidad.
+
+[![Grupo de subredes de RDS](evidencias/fase3/F3_01_db_subnet_group.jpg)](evidencias/fase3/F3_01_db_subnet_group.jpg)
+
+### 2. Instancia RDS PostgreSQL
+
+Creé la instancia `odoo-postgres` en el grupo de subredes de datos. Configuré el acceso privado mediante `SG-Postgres` y el puerto `5432`. La primera captura muestra el estado de la instancia y su configuración Multi-AZ. La segunda recoge la configuración de red y seguridad.
+
+[![Estado y configuración Multi-AZ de RDS](evidencias/fase3/F3_02_rds_multi_az.jpg)](evidencias/fase3/F3_02_rds_multi_az.jpg)
+
+[![Configuración de red privada de RDS](evidencias/fase3/F3_02_rds_red_privada.jpg)](evidencias/fase3/F3_02_rds_red_privada.jpg)
+
+### 3. Sistema de archivos EFS
+
+Creé un EFS regional para compartir los datos de Odoo entre las instancias. Los puntos de montaje quedaron disponibles en `odoo-app-a` (`10.100.3.0/24`) y `odoo-app-b` (`10.100.4.0/24`), ambos con `SG-EFS`.
+
+[![Puntos de montaje de EFS en las subredes de aplicación](evidencias/fase3/F3_03_efs_puntos_montaje.jpg)](evidencias/fase3/F3_03_efs_puntos_montaje.jpg)
+
+### 4. Preparación del script de inicialización
+
+Adapté el script 01 del profesor con el endpoint de RDS, el nombre DNS de EFS y los datos de conexión a PostgreSQL. El script monta EFS e instala las tablas de Odoo 19 en la base `odoo`. Guardé la copia con los valores reales fuera del repositorio.
+
+### 5. Lanzamiento de la primera instancia privada de Odoo
+
+Lancé `odoo-app-01` con Ubuntu Server 24.04 LTS en `odoo-app-a`, con `SG-EC2` y sin IPv4 pública. Cargué el script 01 como `User data` para inicializar Odoo.
+
+[![Primera instancia EC2 privada de Odoo](evidencias/fase3/F3_05_ec2_odoo_privada.jpg)](evidencias/fase3/F3_05_ec2_odoo_privada.jpg)
+
+### 6. Acceso por bastion y comprobaciones
+
+Accedí por SSH a `odoo-app-01` a través del bastion. Durante la primera ejecución, el script se detuvo porque faltaba la base inicial `odoo`. Creé la base con `psql` desde la EC2 y retomé la instalación con EFS ya montado. La extracción de la imagen Docker también falló en el primer intento y se completó al repetir la descarga.
+
+[![Conexión SSH a la instancia privada a través del bastion](evidencias/fase3/F3_6_coneccion_ssh_odoo1_bastion.jpg)](evidencias/fase3/F3_6_coneccion_ssh_odoo1_bastion.jpg)
+
+[![Comprobaciones finales de Odoo y EFS, parte 1](evidencias/fase3/F3_6_comprobaciones_ejercicio_punto6_1.jpg)](evidencias/fase3/F3_6_comprobaciones_ejercicio_punto6_1.jpg)
+
+[![Comprobaciones finales de Odoo y EFS, parte 2](evidencias/fase3/F3_6_comprobaciones_ejercicio_punto6_2.jpg)](evidencias/fase3/F3_6_comprobaciones_ejercicio_punto6_2.jpg)
+
+**Evidencias de la resolución de incidencias**
+
+- [Captura 1](evidencias/fase3/F3_lio_solucionado_1.jpg)
+- [Captura 2](evidencias/fase3/F3_lio_solucionado_2.jpg)
+- [Captura 3](evidencias/fase3/F3_lio_solucionado_3.jpg)
+
 ## Fase 4. Balanceo, escalado y pruebas de alta disponibilidad
 
 
