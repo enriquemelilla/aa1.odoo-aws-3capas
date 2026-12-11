@@ -1,5 +1,8 @@
 # AA1 — Despliegue de Odoo 19 en AWS Academy
 
+**Repositorio de GitHub de la AA1**  
+[https://github.com/enriquemelilla/aa1.odoo-aws-3capas](https://github.com/enriquemelilla/aa1.odoo-aws-3capas)
+
 ## Fase 1. Análisis, diseño y documentación
 
 ### 2. Comparación de arquitecturas
